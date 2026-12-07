@@ -2,38 +2,33 @@
 
 module RISCV_TB;
 
-    // Inputs to the CPU
     reg clk;
     reg reset;
     reg sw_stall;
 
-    // Outputs from the CPU (for debugging)
-    // FIXED: Changed to 16 bits to perfectly match RISCV_Top
-    wire [15:0] DataAddr; 
+    wire [15:0] DataAddr;
 
-    // Instantiate the Unit Under Test (UUT)
+    // Shorten the CPU enable interval so the ROM loop runs in simulation.
     RISCV_Top #(.CPU_TICK_CYCLES(6)) uut (
         .clk(clk),
         .reset(reset),
         .sw_stall(sw_stall),
-        // FIXED: Removed WriteData
         .DataAddr(DataAddr)
     );
 
-    // Clock Generation (10ns period -> 100MHz)
+    // 100 MHz board clock.
     always #5 clk = ~clk;
 
     initial begin
-        // Initialize Inputs
         clk = 0;
         reset = 1;
         sw_stall = 0;
 
-        // Wait 20 ns for global reset to finish
+        // Hold reset for two clock periods.
         #20;
-        reset = 0; // Release reset, CPU starts running!
+        reset = 0;
 
-        // Let it run for 2000ns (gives the divided clock time to tick)
+        // Let the core execute several trips around the loop.
         #2000;
 
         if (uut.reg_file.registers[1] < 2 ||
@@ -43,9 +38,8 @@ module RISCV_TB;
                    uut.reg_file.registers[1],
                    uut.reg_file.registers[2], uut.PC_Out);
         $display("PASS: counter loop, x1=%d", uut.reg_file.registers[1]);
-        
-        // Stop simulation
+
         $finish;
     end
-      
+
 endmodule

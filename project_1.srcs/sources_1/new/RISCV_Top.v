@@ -3,12 +3,12 @@
 module RISCV_Top #(
     parameter integer CPU_TICK_CYCLES = 16_777_216
 )(
-    input clk,              
-    input reset,            
+    input clk,
+    input reset,
     output [15:0] DataAddr,
-    input wire sw_stall 
+    input wire sw_stall
     );
-    
+
     wire enable_tick;
     wire [31:0] PC_In, PC_Out;
     wire [31:0] Instr;
@@ -21,13 +21,12 @@ module RISCV_Top #(
     wire Zero;
     wire [31:0] cache_mem_addr;
     wire cache_stall;
-    wire [31:0] mem_instr_wire; 
+    wire [31:0] mem_instr_wire;
     wire final_stall = sw_stall | cache_stall;
     wire MemWrite, MemRead, ALUSrc, RegWrite, MemToReg, Branch, Jump;
     wire [1:0] ALUOp;
     wire [3:0] ALUControl;
 
-    
     ClockDivider #(.MAX_COUNT(CPU_TICK_CYCLES - 1)) clk_div (
         .clk(clk),
         .reset(reset),
@@ -43,7 +42,7 @@ module RISCV_Top #(
         .clk(clk),
         .reset(reset),
         .en(enable_tick),
-        .stall(final_stall),   
+        .stall(final_stall),
         .NextPC(PC_In),
         .PC(PC_Out)
     );
@@ -51,16 +50,14 @@ module RISCV_Top #(
     L1Cache icache (
         .clk(clk),
         .reset(reset),
-        
-        // CPU Side
-        .cpu_addr(PC_Out),          
-        .cpu_instr(Instr),          
-        .stall_cpu(cache_stall),    
-        
-        // Memory Side
-        .mem_addr(cache_mem_addr),  
-        .mem_instr(mem_instr_wire), 
-        .mem_ready(1'b1)            // Hardcoded to 1 (Instant memory for now)
+
+        .cpu_addr(PC_Out),
+        .cpu_instr(Instr),
+        .stall_cpu(cache_stall),
+
+        .mem_addr(cache_mem_addr),
+        .mem_instr(mem_instr_wire),
+        .mem_ready(1'b1)            // The backing ROM is combinational.
     );
 
     InstructionMemory imem (
@@ -79,12 +76,12 @@ module RISCV_Top #(
         .RegWrite(RegWrite),
         .ALUOp(ALUOp)
     );
-    
+
     wire RegWrite_gated = RegWrite & ~final_stall;
-    
+
     RegisterFile reg_file (
         .clk(clk),
-        .en(enable_tick),   
+        .en(enable_tick),
         .RegWrite(RegWrite_gated),
         .ReadReg1(Instr[19:15]),
         .ReadReg2(Instr[24:20]),
@@ -119,7 +116,7 @@ module RISCV_Top #(
 
     DataMemory dmem (
         .clk(clk),
-        .MemWrite(MemWrite & enable_tick & ~final_stall), 
+        .MemWrite(MemWrite & enable_tick & ~final_stall),
         .MemRead(MemRead),
         .Address(ALUResult),
         .WriteData(ReadData2),
@@ -127,9 +124,8 @@ module RISCV_Top #(
     );
 
     assign Result = Jump ? PCPlus4 : (MemToReg ? ReadData : ALUResult);
-    
-    //assign DataAddr = ALUResult[15:0];
-    
+
+    // The board LEDs show the PC, not the ALU result.
     assign DataAddr = PC_Out[15:0];
 
 endmodule

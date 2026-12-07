@@ -2,19 +2,16 @@
 
 module tb_L1Cache();
 
-    // 1. Inputs to the Cache (Registers)
     reg clk;
     reg reset;
     reg [31:0] cpu_addr;
     reg [31:0] mem_instr;
     reg mem_ready;
 
-    // 2. Outputs from the Cache (Wires)
     wire [31:0] cpu_instr;
     wire stall_cpu;
     wire [31:0] mem_addr;
 
-    // 3. Instantiate the Cache
     L1Cache uut (
         .clk(clk),
         .reset(reset),
@@ -26,35 +23,28 @@ module tb_L1Cache();
         .mem_ready(mem_ready)
     );
 
-    // 4. Generate a 100MHz Clock
     always #5 clk = ~clk;
 
-    // 5. The Test Sequence
     initial begin
         #500;
         $fatal(1, "Cache test timed out");
     end
 
     initial begin
-        // Initialize everything
         clk = 0;
         reset = 1;
         cpu_addr = 32'h00000000;
         mem_instr = 32'h00000000;
-        mem_ready = 1; // Start with "instant" memory
+        mem_ready = 1; // Assert ready for the initial fills.
 
-        // Hold reset for a few cycles to clear valid_array
         #20;
         reset = 0;
         #10;
 
         $display("--- TEST 1: First Request (Compulsory Miss) ---");
-        // CPU asks for instruction at address 0
-        cpu_addr = 32'h00000000; 
-        // Fake Memory will provide this dummy instruction:
-        mem_instr = 32'hAAAA1111; 
-        
-        // Wait for the cache to finish its state machine
+        cpu_addr = 32'h00000000;
+        mem_instr = 32'hAAAA1111;
+
         wait (stall_cpu === 1'b0);
         #1;
         if (cpu_instr !== 32'hAAAA1111 || mem_addr !== 0)
@@ -62,7 +52,7 @@ module tb_L1Cache();
         #9;
 
         $display("--- TEST 2: Second Request (Another Miss) ---");
-        cpu_addr = 32'h00000004; 
+        cpu_addr = 32'h00000004;
         mem_instr = 32'hBBBB2222;
         #1;
         if (stall_cpu !== 1) $fatal(1, "Address 4 should miss");
@@ -73,9 +63,7 @@ module tb_L1Cache();
         #9;
 
         $display("--- TEST 3: Loop Back to Address 0 (HIT!) ---");
-        // We ask for Address 0 again. 
-        // Because it's in the cache, stall_cpu should NEVER go high!
-        cpu_addr = 32'h00000000; 
+        cpu_addr = 32'h00000000;
         #1;
         if (stall_cpu !== 0 || cpu_instr !== 32'hAAAA1111)
             $fatal(1, "Address 0 hit failed");
@@ -89,16 +77,15 @@ module tb_L1Cache();
         #9;
 
         $display("--- TEST 5: Delayed Memory Test ---");
-        // Now let's pretend Main Memory is slow (mem_ready = 0)
         mem_ready = 0;
         cpu_addr = 32'h00000008; // New address (Miss)
         mem_instr = 32'hCCCC3333;
-        
-        // Wait 3 clock cycles while memory is "thinking"
+
+        // Hold the response for three cycles.
         #30;
         if (stall_cpu !== 1 || mem_addr !== 8)
             $fatal(1, "Delayed memory did not hold the request");
-        mem_ready = 1; // Memory is finally ready!
+        mem_ready = 1;
         wait (stall_cpu === 1'b0);
         #1;
         if (cpu_instr !== 32'hCCCC3333)

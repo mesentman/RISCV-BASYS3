@@ -1,52 +1,45 @@
-# Single-Cycle RISC-V Processor on FPGA
+# Basys 3 RISC-V core
 
-A fully functional 32-bit RISC-V processor core implemented in Verilog and synthesized on a Digilent Basys 3 FPGA board. This processor executes a subset of the RV32I instruction set and successfully performs arithmetic operations on physical hardware.
+A single-cycle 32-bit RISC-V core written in Verilog for the Digilent Basys 3. It implements a subset of RV32I. I added an instruction cache to work through what happens during a miss: the CPU has to hold its state, but the cache still needs to run so it can finish the fill.
 
+## What runs on the board
 
-## 🚀 Features
-* **Architecture:** 32-bit Single-Cycle RISC-V (Harvard Architecture).
-* **ISA Subset:** RV32I (ADD, ADDI, BEQ, LW, SW, etc.).
-* **Hardware Output:** Mapped the low program-counter bits to board LEDs for visual debugging.
-* **Clock Management:** A clock-enable pulse advances the CPU about 6 times per second on the 100 MHz board clock. The cache services misses on the full board clock.
+The [instruction ROM](project_1.srcs/sources_1/new/InstructionMemory.v) loads a four-instruction counter loop:
 
-## 🛠️ Hardware & Tools
-* **FPGA Board:** Digilent Basys 3 (Artix-7 XC7A35T).
-* **Language:** Verilog HDL.
-* **Synthesis Tool:** Xilinx Vivado 2023.
-* **Simulation:** Vivado Simulator (XSim).
-
-## 🧩 Modules Overview
-The design follows a modular structure connecting the Data Path and Control Unit:
-1.  **Program Counter (PC):** Handles instruction fetching and branching logic.
-2.  **Instruction Memory:** Read-only memory initializing the machine code.
-3.  **Register File:** 32x32-bit registers (x0 hardwired to 0).
-4.  **ALU & Decoder:** Performs arithmetic/logical operations and generates Zero flags.
-5.  **Data Memory:** RAM for Load/Store operations.
-6.  **Control Unit:** Decodes opcodes to drive MUXs and write enables.
-7.  **Clock Divider:** Reduces 100MHz input to 1Hz for real-time visualization.
-
-## 📸 Simulation Results
-Verified the data path using Vivado simulation waveforms before synthesis.
-
-![Simulation Waveform](Screenshot2026-02-01-111307.png)
-* Waveform showing the register file updating: x1=5, x2=3, x3=8.*
-
-## 💻 How to Run
-1.  Clone this repository.
-2.  Open **Vivado** and create a new project targeting the **Basys 3**.
-3.  Add all design `.v` files from `project_1.srcs/sources_1/new/` and set `RISCV_Top` as the design top.
-4.  Add `project_1.srcs/constrs_1/new/Basys3_Master.xdc`.
-5.  Add the testbenches in `project_1.srcs/sim_1/new/`. Run `tb_L1Cache` and `RISCV_TB` separately as simulation tops. Each prints `PASS` or stops with `$fatal`.
-6.  Run **Synthesis**, **Implementation**, and **Generate Bitstream**. Program the device via USB.
-
-## 📝 Test Program
-The processor is currently hardcoded with this assembly sequence to demonstrate functionality:
-
-```assembly
-addi x1, x0, 0    ; Clear counter
-addi x2, x0, 1    ; Set increment
-add  x1, x1, x2   ; Increment counter
-jal  x0, -4       ; Loop back to the add
+```asm
+    addi x1, x0, 0
+    addi x2, x0, 1
+loop:
+    add  x1, x1, x2
+    jal  x0, loop
 ```
 
-The LEDs currently show the low 16 bits of the program counter (`DataAddr`). The instruction cache is direct-mapped with 256 one-word lines. For a future synchronous or external memory, assert `mem_ready` only when `mem_instr` is valid for the registered `mem_addr`.
+The LEDs show the low 16 bits of the **program counter**, not the counter in `x1`. After startup, they alternate between `0x0008` and `0x000c`. The CPU takes a step on an enable pulse about six times per second; the cache runs on the full 100 MHz board clock. The stall switch pauses the CPU.
+
+The decoder handles `ADD`, `SUB`, `AND`, `OR`, `SLT`, `ADDI`, `ANDI`, `ORI`, `SLTI`, `LW`, `SW`, `BEQ`, and `JAL`. The counter loop is a smoke test, not an ISA compliance test.
+
+## Fetch and stalls
+
+The [instruction cache](project_1.srcs/sources_1/new/L1Cache.v) is direct-mapped with 256 one-word lines. For a byte address, bits `[9:2]` select the line and bits `[31:10]` are the tag. A valid tag match returns the cached instruction. On a miss, the cache latches the request address and uses that saved address for the fill when `mem_ready` goes high. While the fetch stalls, the [top level](project_1.srcs/sources_1/new/RISCV_Top.v) holds the PC and blocks register and data-memory writes.
+
+The current ROM is combinational, so `mem_ready` is tied high in the top level. The delayed-memory case is tested at the cache interface; the board demo doesn't measure a cache speedup.
+
+## Run the tests
+
+From the repo root, with Icarus Verilog installed:
+
+```sh
+rtl=project_1.srcs/sources_1/new
+tb=project_1.srcs/sim_1/new
+
+iverilog -g2012 -s tb_L1Cache -o /tmp/basys3-icache.vvp "$rtl/L1Cache.v" "$tb/tb_L1Cache.v"
+vvp /tmp/basys3-icache.vvp
+
+iverilog -g2012 -s RISCV_TB -o /tmp/basys3-cpu.vvp "$rtl"/*.v "$tb/RISCV-TB.v"
+vvp /tmp/basys3-cpu.vvp
+```
+
+- [`tb_L1Cache`](project_1.srcs/sim_1/new/tb_L1Cache.v) checks cold fills, later hits, a delayed response, and eviction when `0x0000` and `0x0400` map to the same line.
+- [`RISCV_TB`](project_1.srcs/sim_1/new/RISCV-TB.v) runs the ROM loop through the integrated core and checks that `x1` increments, `x2` is 1, and the PC is at one of the two loop instructions when the test ends.
+
+For Vivado, open [`project_1.xpr`](project_1.xpr) (saved with 2025.2). Run each testbench separately as the simulation top. To build for the board, use `RISCV_Top` as the design top, keep the [Basys 3 constraints](project_1.srcs/constrs_1/new/Basys3_Master.xdc) enabled, and generate the bitstream.
