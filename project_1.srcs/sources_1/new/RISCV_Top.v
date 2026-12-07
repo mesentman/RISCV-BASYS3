@@ -6,7 +6,8 @@ module RISCV_Top #(
     input clk,
     input reset,
     output [15:0] DataAddr,
-    input wire sw_stall
+    input wire sw_stall,
+    input wire [7:0] switches
     );
 
     wire enable_tick;
@@ -114,18 +115,38 @@ module RISCV_Top #(
         .Zero(Zero)
     );
 
+    (* ASYNC_REG = "TRUE" *) reg [7:0] switch_meta, switch_sync;
+    always @(posedge clk) begin
+        switch_meta <= switches;
+        switch_sync <= switch_meta;
+    end
+
+    wire [31:0] ram_data;
+    wire write_enable = MemWrite && enable_tick && !final_stall && !reset;
+    wire ram_selected = ALUResult < 32'h100;
+    reg [15:0] led_result;
+    always @(posedge clk or posedge reset) begin
+        if (reset)
+            led_result <= 0;
+        else if (write_enable && ALUResult == 32'h108)
+            led_result <= ReadData2[15:0];
+    end
+
+    assign ReadData = ram_selected ? ram_data :
+                      ALUResult == 32'h100 ? {28'b0, switch_sync[3:0]} :
+                      ALUResult == 32'h104 ? {28'b0, switch_sync[7:4]} : 32'b0;
+
     DataMemory dmem (
         .clk(clk),
-        .MemWrite(MemWrite & enable_tick & ~final_stall),
+        .MemWrite(write_enable && ram_selected),
         .MemRead(MemRead),
         .Address(ALUResult),
         .WriteData(ReadData2),
-        .ReadData(ReadData)
+        .ReadData(ram_data)
     );
 
     assign Result = Jump ? PCPlus4 : (MemToReg ? ReadData : ALUResult);
 
-    // The board LEDs show the PC, not the ALU result.
-    assign DataAddr = PC_Out[15:0];
+    assign DataAddr = led_result;
 
 endmodule
