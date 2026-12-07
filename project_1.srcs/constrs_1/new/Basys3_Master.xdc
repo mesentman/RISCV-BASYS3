@@ -7,7 +7,7 @@ create_clock -add -name sys_clk_pin -period 10.00 -waveform {0 5} [get_ports clk
 set_property PACKAGE_PIN U18 [get_ports reset]
 set_property IOSTANDARD LVCMOS33 [get_ports reset]
 
-## LEDs (We will map the lower 16 bits of DataAddr to these)
+## Calculator result LEDs
 ## This allows us to see the result of our calculations (e.g., "8")
 set_property PACKAGE_PIN U16 [get_ports {DataAddr[0]}]
 set_property IOSTANDARD LVCMOS33 [get_ports {DataAddr[0]}]
@@ -47,3 +47,12 @@ set_property IOSTANDARD LVCMOS33 [get_ports sw_stall]
 ## We are ignoring the upper 16 bits of output and the WriteData output
 ## Vivado might complain, so we can tell it to not worry about unassigned pins:
 set_property BITSTREAM.CONFIG.UNUSEDPIN PULLNONE [current_design]
+## Calculator operands SW0 through SW7
+set_property -dict { PACKAGE_PIN V17   IOSTANDARD LVCMOS33 } [get_ports {switches[0]}]
+set_property -dict { PACKAGE_PIN V16   IOSTANDARD LVCMOS33 } [get_ports {switches[1]}]
+set_property -dict { PACKAGE_PIN W16   IOSTANDARD LVCMOS33 } [get_ports {switches[2]}]
+set_property -dict { PACKAGE_PIN W17   IOSTANDARD LVCMOS33 } [get_ports {switches[3]}]
+set_property -dict { PACKAGE_PIN W15   IOSTANDARD LVCMOS33 } [get_ports {switches[4]}]
+set_property -dict { PACKAGE_PIN V15   IOSTANDARD LVCMOS33 } [get_ports {switches[5]}]
+set_property -dict { PACKAGE_PIN W14   IOSTANDARD LVCMOS33 } [get_ports {switches[6]}]
+set_property -dict { PACKAGE_PIN W13   IOSTANDARD LVCMOS33 } [get_ports {switches[7]}]
