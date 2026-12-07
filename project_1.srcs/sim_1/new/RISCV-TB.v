@@ -31,7 +31,7 @@ module RISCV_TB;
         // Let the core execute several trips around the loop.
         #2000;
 
-        if (uut.reg_file.registers[1] < 2 ||
+        if ((uut.reg_file.registers[1] >= 2) !== 1'b1 ||
             uut.reg_file.registers[2] !== 32'd1 ||
             (uut.PC_Out !== 32'd8 && uut.PC_Out !== 32'd12))
             $fatal(1, "Counter loop failed: x1=%h x2=%h PC=%h",

@@ -24,7 +24,11 @@ module ALUDecoder(
                     3'b110: ALUControl = 4'b0001; // OR
                     3'b111: ALUControl = 4'b0000; // AND
                     3'b010: ALUControl = 4'b0111; // SLT
-                    default: ALUControl = 4'b0000; // Default to 0
+                    3'b001: ALUControl = 4'b0100; // SLL, SLLI
+                    3'b011: ALUControl = 4'b1001; // SLTU, SLTIU
+                    3'b100: ALUControl = 4'b0011; // XOR, XORI
+                    3'b101: ALUControl = Funct7 ? 4'b1000 : 4'b0101; // SRA or SRL
+                    default: ALUControl = 4'b0000;
                 endcase
             end
             default: ALUControl = 4'b0000;
