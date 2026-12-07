@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 
-module tb_L1Cache();
+module tb_L1Cache #(parameter ENTRIES = 256) ();
 
     reg clk;
     reg reset;
@@ -12,7 +12,7 @@ module tb_L1Cache();
     wire stall_cpu;
     wire [31:0] mem_addr;
 
-    L1Cache uut (
+    L1Cache #(.ENTRIES(ENTRIES)) uut (
         .clk(clk),
         .reset(reset),
         .cpu_addr(cpu_addr),
@@ -91,9 +91,9 @@ module tb_L1Cache();
         if (cpu_instr !== 32'hCCCC3333)
             $fatal(1, "Delayed fill returned %h", cpu_instr);
 
-        // Address 0x400 conflicts with address 0 in this direct-mapped cache.
+        // The first word beyond the cache capacity conflicts with address 0 in this direct-mapped cache.
         #9;
-        cpu_addr = 32'h00000400;
+        cpu_addr = 4 * ENTRIES;
         mem_instr = 32'hDDDD4444;
         #1;
         if (stall_cpu !== 1) $fatal(1, "Conflicting address should miss");

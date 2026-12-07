@@ -15,8 +15,10 @@ module L1Cache (
 
     parameter ENTRIES = 256;
     
+    // For power-of-two sizes these constant operations reduce to bit slices.
+    localparam TAG_WIDTH = $clog2((32'h3fffffff / ENTRIES) + 1);
     reg [31:0] data_array [0:ENTRIES-1];
-    reg [21:0] tag_array  [0:ENTRIES-1];
+    reg [TAG_WIDTH-1:0] tag_array  [0:ENTRIES-1];
     reg        valid_array [0:ENTRIES-1];
     
     localparam IDLESTATE = 1'b0;
@@ -26,8 +28,9 @@ module L1Cache (
     reg [31:0] miss_addr;
     integer i;
 
-    wire [7:0]  index = cpu_addr[9:2];
-    wire [21:0] tag   = cpu_addr[31:10];
+    wire [31:0] index = cpu_addr[31:2] % ENTRIES;
+    wire [31:0] fill_index = miss_addr[31:2] % ENTRIES;
+    wire [TAG_WIDTH-1:0] tag = cpu_addr[31:2] / ENTRIES;
     
     wire hit = valid_array[index] && (tag_array[index] == tag);
 
@@ -57,9 +60,9 @@ module L1Cache (
                     // mem_addr was registered on the preceding clock edge.
                     // mem_ready means mem_instr is valid for this request.
                     if (mem_ready) begin
-                        data_array[miss_addr[9:2]] <= mem_instr;
-                        tag_array[miss_addr[9:2]] <= miss_addr[31:10];
-                        valid_array[miss_addr[9:2]] <= 1'b1;
+                        data_array[fill_index] <= mem_instr;
+                        tag_array[fill_index] <= miss_addr[31:2] / ENTRIES;
+                        valid_array[fill_index] <= 1'b1;
                         state <= IDLESTATE;
                     end
                 end
